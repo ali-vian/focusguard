@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FocusGuard</string>
+    <string name="accessibility_service_label">FocusGuard Guard (DNS &amp; Pencarian)</string>
+    <string name="accessibility_service_description">Mendeteksi akses ke menu Private DNS di Pengaturan dan kata kunci pencarian terlarang di browser/Google secara 100% lokal di perangkat. Tidak ada data yang dikirim ke internet.</string>
+    <string name="ime_label">FocusGuard Keyboard</string>
+    <string name="ime_subtype_id">FocusGuard (Indonesia / English)</string>
+    <string name="notification_channel_name">Pemantau Screen Time</string>
+    <string name="notification_channel_desc">Notifikasi aktif saat FocusGuard memantau batas screen time lokal.</string>
+</resources>
