@@ -1,6 +1,7 @@
 package com.focusguard.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.focusguard.app.FocusGuardApp
@@ -11,21 +12,22 @@ import com.focusguard.app.guard.KeywordMatcher
 import com.focusguard.app.guard.PrivateDnsDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * AccessibilityService terpadu untuk:
+ * AccessibilityService terpadu:
  * - F3: Private DNS Access Guard (Settings AOSP & OEM).
- * - F2 (Lapisan Tambahan): deteksi query terlarang di browser/aplikasi Google (paste/autocomplete/voice).
- *
- * Seluruh pemrosesan dilakukan 100% lokal dengan cooldown untuk mencegah loop.
+ * - F2 (Lapisan Tambahan): deteksi debounced di kolom pencarian browser/Google saja
+ *   tanpa memblokir thread UI / menyebabkan delay saat mengetik dengan keyboard lain (mis. Gboard).
  */
 class FocusGuardAccessibilityService : AccessibilityService() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @Volatile
     private var settings: GuardSettings = GuardSettings()
@@ -46,7 +48,12 @@ class FocusGuardAccessibilityService : AccessibilityService() {
     private var lastDnsTriggerAt: Long = 0L
 
     @Volatile
+    private var lastDnsScanAt: Long = 0L
+
+    @Volatile
     private var lastKeywordTriggerAt: Long = 0L
+
+    private var pendingBrowserCheckJob: Job? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -57,12 +64,12 @@ class FocusGuardAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         isConnected = false
+        pendingBrowserCheckJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()
     }
 
     override fun onInterrupt() {
-        // Tidak ada feedback suara/getar berkelanjutan yang perlu dihentikan
     }
 
     private fun observeConfigs(app: FocusGuardApp) {
@@ -100,26 +107,152 @@ class FocusGuardAccessibilityService : AccessibilityService() {
         if (pkg == packageName) return
 
         val eventType = event.eventType
-        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-            eventType != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
-        ) {
-            return
-        }
 
-        // Jalur F3 — Private DNS Access Guard
+        // Jalur F3 — Private DNS Access Guard (cepat + throttle agar Settings tetap mulus)
         if (settings.f3DnsGuardEnabled && pkg in settingsPackages) {
             if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
                 eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
             ) {
-                handlePrivateDnsCheck(event, pkg)
+                val now = System.currentTimeMillis()
+                if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || now - lastDnsScanAt >= 200L) {
+                    lastDnsScanAt = now
+                    handlePrivateDnsCheck(event, pkg)
+                }
             }
             return
         }
 
-        // Jalur F2 (Lapisan Tambahan) — Browser & Google Search
-        if (settings.f2AccessibilityEnabled && pkg in browserPackages && compiledKeywords.isNotEmpty()) {
-            handleBrowserKeywordCheck(event, pkg)
+        // Jalur F2 (Lapisan Tambahan) — Debounced background check khusus kolom pencarian editable
+        // Tidak pernah memindai seluruh halaman saat mengetik agar Gboard/keyboard lain bebas delay.
+        if (settings.f2AccessibilityEnabled &&
+            pkg in browserPackages &&
+            compiledKeywords.isNotEmpty() &&
+            eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+        ) {
+            val typedText = event.text?.joinToString(" ").orEmpty()
+            if (typedText.length < 2) return
+            scheduleDebouncedBrowserCheck(pkg, typedText)
+        } else if (settings.f2AccessibilityEnabled &&
+            pkg in browserPackages &&
+            compiledKeywords.isNotEmpty() &&
+            eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        ) {
+            // Tangkap teks hasil paste/voice/intent saat membuka halaman pencarian
+            scheduleDebouncedBrowserCheck(pkg, candidateHint = null)
+        }
+    }
+
+    private fun scheduleDebouncedBrowserCheck(pkg: String, candidateHint: String?) {
+        val now = System.currentTimeMillis()
+        if (now - lastKeywordTriggerAt < KEYWORD_COOLDOWN_MS) return
+
+        pendingBrowserCheckJob?.cancel()
+        pendingBrowserCheckJob = serviceScope.launch {
+            delay(450L)
+            if (!settings.f2AccessibilityEnabled) return@launch
+            val rules = compiledKeywords
+            if (rules.isEmpty()) return@launch
+
+            val targetNode = findFocusedSearchNode()
+            val candidateText = when {
+                targetNode != null && !targetNode.text.isNullOrBlank() -> targetNode.text.toString()
+                !candidateHint.isNullOrBlank() -> candidateHint
+                else -> return@launch
+            }
+
+            if (candidateText.length > 250) return@launch
+            val match = KeywordMatcher.findMatch(candidateText, rules) ?: return@launch
+
+            triggerBrowserKeywordBlock(
+                pkg = pkg,
+                targetNode = targetNode,
+                safeReason = "rule#${match.keywordId} (${match.mode.name})"
+            )
+        }
+    }
+
+    private fun findFocusedSearchNode(): AccessibilityNodeInfo? {
+        val root = try {
+            rootInActiveWindow
+        } catch (_: Exception) {
+            null
+        } ?: return null
+
+        // Prioritas 1: node yang sedang fokus input (sangat cepat, tanpa telusuri seluruh halaman)
+        val focused = try {
+            root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        } catch (_: Exception) {
+            null
+        }
+        if (focused != null && isSearchOrEditableNode(focused)) {
+            return focused
+        }
+
+        // Prioritas 2: cari terbatas di bagian atas layar untuk URL/search bar (maks 45 node)
+        val stack = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+        stack.addLast(root to 0)
+        var visited = 0
+        while (stack.isNotEmpty() && visited < 45) {
+            val (node, depth) = stack.removeLast()
+            visited++
+            val resId = node.viewIdResourceName?.lowercase().orEmpty()
+            if (SEARCH_BAR_ID_MARKERS.any { resId.contains(it) }) {
+                return node
+            }
+            if (depth < 6) {
+                for (i in 0 until node.childCount) {
+                    val child = node.getChild(i) ?: continue
+                    stack.addLast(child to depth + 1)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun isSearchOrEditableNode(node: AccessibilityNodeInfo): Boolean {
+        val resId = node.viewIdResourceName?.lowercase().orEmpty()
+        if (SEARCH_BAR_ID_MARKERS.any { resId.contains(it) }) return true
+        return node.isEditable || node.className?.toString()?.contains("EditText", ignoreCase = true) == true
+    }
+
+    private fun triggerBrowserKeywordBlock(
+        pkg: String,
+        targetNode: AccessibilityNodeInfo?,
+        safeReason: String
+    ) {
+        val now = System.currentTimeMillis()
+        if (now - lastKeywordTriggerAt < KEYWORD_COOLDOWN_MS) return
+        lastKeywordTriggerAt = now
+
+        val clearedInPlace = tryClearNodeText(targetNode)
+
+        // Default: TIDAK menutup paksa aplikasi ke Beranda — cukup bersihkan kolom pencarian + pill notif simpel.
+        // Redirect ke Beranda hanya jika pengguna secara sadar mengaktifkannya di tab Keyword,
+        // atau jika kolom gagal dibersihkan dan opsi tersebut aktif.
+        if (settings.f2RedirectHomeOnMatch) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        } else if (!clearedInPlace) {
+            // Jika browser tidak mendukung ACTION_SET_TEXT, tutup overlay/dialog pencarian secara ringan
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+
+        BlockOverlayManager.showBriefBanner(
+            context = this,
+            title = "Kata kunci diblokir",
+            accentHex = "#F9AB00"
+        )
+        logAsync("F2_A11Y", pkg, "$safeReason | cleared=$clearedInPlace")
+    }
+
+    private fun tryClearNodeText(node: AccessibilityNodeInfo?): Boolean {
+        if (node == null) return false
+        return try {
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
+            }
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -140,80 +273,11 @@ class FocusGuardAccessibilityService : AccessibilityService() {
             performGlobalAction(GLOBAL_ACTION_HOME)
             BlockOverlayManager.showBriefBanner(
                 context = this,
-                title = "Akses Private DNS Diblokir",
-                subtitle = "FocusGuard mengalihkan layar ke beranda."
+                title = "Private DNS diblokir",
+                accentHex = "#8AB4F8"
             )
             logAsync("F3", pkg, "Terdeteksi (${result.reason}) -> GLOBAL_ACTION_HOME")
         }
-    }
-
-    private fun handleBrowserKeywordCheck(event: AccessibilityEvent, pkg: String) {
-        val now = System.currentTimeMillis()
-        if (now - lastKeywordTriggerAt < KEYWORD_COOLDOWN_MS) return
-
-        // Cek cepat dari teks event (efisien untuk voice search / paste di kotak pencarian)
-        val eventTexts = event.text?.mapNotNull { it?.toString() }.orEmpty()
-        for (txt in eventTexts) {
-            val match = KeywordMatcher.findMatch(txt, compiledKeywords)
-            if (match != null) {
-                triggerKeywordBlock(pkg, "event_text rule#${match.keywordId} (${match.mode.name})")
-                return
-            }
-        }
-
-        // Cek node address bar / kotak pencarian aktif
-        val root = rootInActiveWindow ?: return
-        val searchTexts = extractSearchFieldTexts(root)
-        for (txt in searchTexts) {
-            val match = KeywordMatcher.findMatch(txt, compiledKeywords)
-            if (match != null) {
-                triggerKeywordBlock(pkg, "search_bar rule#${match.keywordId} (${match.mode.name})")
-                return
-            }
-        }
-    }
-
-    private fun triggerKeywordBlock(pkg: String, safeReason: String) {
-        lastKeywordTriggerAt = System.currentTimeMillis()
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        BlockOverlayManager.showBriefBanner(
-            context = this,
-            title = "Pencarian Diblokir",
-            subtitle = "Kata kunci terlarang terdeteksi oleh FocusGuard."
-        )
-        // Jangan pernah mencatat teks asli pencarian ke log
-        logAsync("F2_A11Y", pkg, safeReason)
-    }
-
-    private fun extractSearchFieldTexts(root: AccessibilityNodeInfo): List<String> {
-        val results = mutableListOf<String>()
-        val stack = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
-        stack.addLast(root to 0)
-        var visited = 0
-
-        while (stack.isNotEmpty() && visited < 100) {
-            val (node, depth) = stack.removeLast()
-            visited++
-
-            val resId = node.viewIdResourceName?.lowercase().orEmpty()
-            val isSearchViewId = SEARCH_BAR_ID_MARKERS.any { resId.contains(it) }
-            val isEditable = node.isEditable || node.className?.toString()?.contains("EditText", ignoreCase = true) == true
-
-            if (isSearchViewId || isEditable) {
-                val text = node.text?.toString()
-                if (!text.isNullOrBlank() && text.length <= 250) {
-                    results.add(text)
-                }
-            }
-
-            if (depth < 8) {
-                for (i in 0 until node.childCount) {
-                    val child = node.getChild(i) ?: continue
-                    stack.addLast(child to depth + 1)
-                }
-            }
-        }
-        return results
     }
 
     private fun logAsync(module: String, pkg: String, detail: String) {
@@ -224,7 +288,7 @@ class FocusGuardAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        private const val KEYWORD_COOLDOWN_MS = 2500L
+        private const val KEYWORD_COOLDOWN_MS = 1800L
 
         private val SEARCH_BAR_ID_MARKERS = listOf(
             "url_bar",

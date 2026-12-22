@@ -9,16 +9,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.HourglassBottom
-import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.HourglassBottom
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
@@ -28,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -39,8 +43,13 @@ import com.focusguard.app.ui.screens.DashboardScreen
 import com.focusguard.app.ui.screens.DnsAndLogsScreen
 import com.focusguard.app.ui.screens.KeywordsScreen
 import com.focusguard.app.ui.screens.ScreenTimeScreen
+import com.focusguard.app.ui.theme.BgLight
+import com.focusguard.app.ui.theme.BorderHairline
 import com.focusguard.app.ui.theme.FocusGuardTheme
-import com.focusguard.app.ui.theme.SurfaceCard
+import com.focusguard.app.ui.theme.GoogleBlue
+import com.focusguard.app.ui.theme.GoogleBlueSoft
+import com.focusguard.app.ui.theme.SurfaceWhite
+import com.focusguard.app.ui.theme.TextSecondary
 
 private data class NavTab(val label: String, val icon: ImageVector)
 
@@ -50,7 +59,7 @@ class MainActivity : ComponentActivity() {
 
     private val requestNotifPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* Tidak wajib memblokir alur jika ditolak */ }
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,7 +79,6 @@ class MainActivity : ComponentActivity() {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 val lifecycleOwner = LocalLifecycleOwner.current
 
-                // Segarkan status izin & layanan setiap kembali dari Pengaturan sistem
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
@@ -83,25 +91,39 @@ class MainActivity : ComponentActivity() {
 
                 val tabs = remember {
                     listOf(
-                        NavTab("Status", Icons.Default.Dashboard),
-                        NavTab("Kuota", Icons.Default.HourglassBottom),
-                        NavTab("Keyword", Icons.Default.SearchOff),
-                        NavTab("DNS/Log", Icons.Default.Dns)
+                        NavTab("Beranda", Icons.Outlined.Analytics),
+                        NavTab("Kuota", Icons.Outlined.HourglassBottom),
+                        NavTab("Keyword", Icons.Outlined.SearchOff),
+                        NavTab("DNS & Log", Icons.Outlined.Dns)
                     )
                 }
                 var selectedTab by remember { mutableIntStateOf(0) }
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
+                    containerColor = BgLight,
                     bottomBar = {
-                        NavigationBar(containerColor = SurfaceCard) {
-                            tabs.forEachIndexed { index, tab ->
-                                NavigationBarItem(
-                                    selected = selectedTab == index,
-                                    onClick = { selectedTab = index },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                    label = { Text(tab.label) }
-                                )
+                        Column {
+                            HorizontalDivider(color = BorderHairline)
+                            NavigationBar(
+                                containerColor = SurfaceWhite,
+                                tonalElevation = 0.dp
+                            ) {
+                                tabs.forEachIndexed { index, tab ->
+                                    NavigationBarItem(
+                                        selected = selectedTab == index,
+                                        onClick = { selectedTab = index },
+                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                        label = { Text(tab.label) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = GoogleBlue,
+                                            selectedTextColor = GoogleBlue,
+                                            indicatorColor = GoogleBlueSoft,
+                                            unselectedIconColor = TextSecondary,
+                                            unselectedTextColor = TextSecondary
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
@@ -129,6 +151,7 @@ class MainActivity : ComponentActivity() {
                                 onSetImeEnabled = viewModel::setF2ImeEnabled,
                                 onSetA11yEnabled = viewModel::setF2AccessibilityEnabled,
                                 onSetBrowserOnly = viewModel::setF2BrowserOnlyMode,
+                                onSetRedirectHomeOnMatch = viewModel::setF2RedirectHomeOnMatch,
                                 onSetHideKeywords = viewModel::setHideKeywordsInUi,
                                 onAddKeyword = viewModel::addKeyword,
                                 onToggleKeyword = viewModel::setKeywordEnabled,

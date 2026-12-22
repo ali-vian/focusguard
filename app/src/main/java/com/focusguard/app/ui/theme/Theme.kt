@@ -1,46 +1,62 @@
 package com.focusguard.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val BgDark = Color(0xFF0B1020)
-val SurfaceCard = Color(0xFF131C31)
-val SurfaceCardAlt = Color(0xFF1A2540)
-val BorderSubtle = Color(0xFF2B3954)
-val AccentCyan = Color(0xFF38BDF8)
-val AccentCyanDark = Color(0xFF0EA5E9)
-val StatusGreen = Color(0xFF22C55E)
-val StatusAmber = Color(0xFFF59E0B)
-val StatusOrange = Color(0xFFF97316)
-val StatusRed = Color(0xFFF87171)
-val TextPrimary = Color(0xFFF1F5F9)
-val TextSecondary = Color(0xFF94A3B8)
+// Google Material 3 Clean Light Palette (inspired by Digital Wellbeing & Pixel Settings)
+val BgLight = Color(0xFFF8F9FA)
+val SurfaceWhite = Color(0xFFFFFFFF)
+val SurfaceTint = Color(0xFFF1F3F4)
+val BorderHairline = Color(0xFFE8EAED)
+val BorderStrong = Color(0xFFDADCE0)
 
-private val FocusGuardColorScheme = darkColorScheme(
-    primary = AccentCyan,
-    onPrimary = BgDark,
-    primaryContainer = Color(0xFF0C4A6E),
-    onPrimaryContainer = Color(0xFFE0F2FE),
-    secondary = StatusGreen,
-    onSecondary = BgDark,
-    tertiary = StatusOrange,
-    background = BgDark,
+val GoogleBlue = Color(0xFF1A73E8)
+val GoogleBlueSoft = Color(0xFFE8F0FE)
+val GoogleGreen = Color(0xFF1E8E3E)
+val GoogleGreenSoft = Color(0xFFE6F4EA)
+val GoogleAmber = Color(0xFFB06000)
+val GoogleAmberBar = Color(0xFFF9AB00)
+val GoogleAmberSoft = Color(0xFFFEF7E0)
+val GoogleRed = Color(0xFFD93025)
+val GoogleRedSoft = Color(0xFFFCE8E6)
+
+val TextPrimary = Color(0xFF202124)
+val TextSecondary = Color(0xFF5F6368)
+val TextTertiary = Color(0xFF80868B)
+
+private val FocusGuardLightScheme = lightColorScheme(
+    primary = GoogleBlue,
+    onPrimary = Color.White,
+    primaryContainer = GoogleBlueSoft,
+    onPrimaryContainer = GoogleBlue,
+    secondary = GoogleGreen,
+    onSecondary = Color.White,
+    secondaryContainer = GoogleGreenSoft,
+    onSecondaryContainer = GoogleGreen,
+    tertiary = GoogleAmber,
+    onTertiary = Color.White,
+    tertiaryContainer = GoogleAmberSoft,
+    onTertiaryContainer = GoogleAmber,
+    background = BgLight,
     onBackground = TextPrimary,
-    surface = SurfaceCard,
+    surface = SurfaceWhite,
     onSurface = TextPrimary,
-    surfaceVariant = SurfaceCardAlt,
+    surfaceVariant = SurfaceTint,
     onSurfaceVariant = TextSecondary,
-    outline = BorderSubtle,
-    error = StatusRed,
-    onError = BgDark
+    outline = BorderStrong,
+    outlineVariant = BorderHairline,
+    error = GoogleRed,
+    onError = Color.White,
+    errorContainer = GoogleRedSoft,
+    onErrorContainer = GoogleRed
 )
 
 @Composable
 fun FocusGuardTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = FocusGuardColorScheme,
+        colorScheme = FocusGuardLightScheme,
         content = content
     )
 }

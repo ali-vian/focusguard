@@ -19,8 +19,8 @@ import android.widget.TextView
 import com.focusguard.app.util.TimeUtils
 
 /**
- * Mengelola layar blokir penuh SYSTEM_ALERT_WINDOW untuk F1 (Hard Screen Time Limit).
- * Sengaja TIDAK menyediakan tombol tambah waktu / snooze — hanya tombol kembali ke Beranda.
+ * Mengelola layar blokir penuh SYSTEM_ALERT_WINDOW (F1) bergaya Google Clean Light
+ * tanpa tombol snooze/tambah waktu, serta notifikasi pill minimalis untuk F2/F3.
  */
 object BlockOverlayManager {
 
@@ -31,7 +31,7 @@ object BlockOverlayManager {
     private var lastHomeRedirectAt: Long = 0L
 
     private var bannerView: View? = null
-    private val hideBannerRunnable = Runnable { removeBannerInternal() }
+    private val hideBannerRunnable = Runnable { fadeOutAndRemoveBanner() }
 
     fun isShowing(): Boolean = overlayView != null
 
@@ -71,7 +71,6 @@ object BlockOverlayManager {
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_FULLSCREEN or
                     WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
                 PixelFormat.TRANSLUCENT
             ).apply {
@@ -94,9 +93,15 @@ object BlockOverlayManager {
     }
 
     /**
-     * Menampilkan banner peringatan singkat di bagian atas layar untuk F2/F3 tanpa mengunci input.
+     * Notifikasi pill singkat & simpel bergaya Material 3 / Google Snackbar.
      */
-    fun showBriefBanner(context: Context, title: String, subtitle: String, durationMs: Long = 2200L) {
+    fun showBriefBanner(
+        context: Context,
+        title: String,
+        subtitle: String = "",
+        durationMs: Long = 1600L,
+        accentHex: String = "#8AB4F8"
+    ) {
         val appContext = context.applicationContext
         if (!Settings.canDrawOverlays(appContext)) return
 
@@ -115,33 +120,41 @@ object BlockOverlayManager {
                 ).toInt()
             }
 
-            val container = LinearLayout(appContext).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(20), dp(14), dp(20), dp(14))
+            val message = if (subtitle.isBlank()) title else title
+
+            val pill = LinearLayout(appContext).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                alpha = 0f
+                elevation = dp(6).toFloat()
+                setPadding(dp(16), dp(10), dp(18), dp(10))
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#E61E293B"))
-                    cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), Color.parseColor("#F97316"))
+                    setColor(Color.parseColor("#E6202124"))
+                    cornerRadius = dp(24).toFloat()
                 }
             }
 
-            val titleView = TextView(appContext).apply {
-                text = title
-                setTextColor(Color.parseColor("#FB923C"))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                setTypeface(typeface, Typeface.BOLD)
+            val dot = View(appContext).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor(accentHex))
+                }
             }
-            val subView = TextView(appContext).apply {
-                text = subtitle
-                setTextColor(Color.parseColor("#E2E8F0"))
+            pill.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply {
+                marginEnd = dp(10)
+            })
+
+            val label = TextView(appContext).apply {
+                text = message
+                setTextColor(Color.WHITE)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setPadding(0, dp(2), 0, 0)
+                setTypeface(typeface, Typeface.NORMAL)
+                maxLines = 1
             }
-            container.addView(titleView)
-            container.addView(subView)
+            pill.addView(label)
 
             val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -150,18 +163,27 @@ object BlockOverlayManager {
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                y = dp(48)
-                horizontalMargin = 0.05f
+                y = dp(44)
             }
 
             try {
-                wm.addView(container, params)
-                bannerView = container
+                wm.addView(pill, params)
+                bannerView = pill
+                pill.animate().alpha(1f).setDuration(140L).start()
                 mainHandler.postDelayed(hideBannerRunnable, durationMs)
             } catch (_: Exception) {
                 bannerView = null
             }
         }
+    }
+
+    private fun fadeOutAndRemoveBanner() {
+        val view = bannerView ?: return
+        view.animate()
+            .alpha(0f)
+            .setDuration(160L)
+            .withEndAction { removeBannerInternal() }
+            .start()
     }
 
     fun goHome(context: Context) {
@@ -176,7 +198,6 @@ object BlockOverlayManager {
         try {
             context.startActivity(homeIntent)
         } catch (_: Exception) {
-            // Abaikan jika launcher tidak merespons
         }
     }
 
@@ -219,8 +240,8 @@ object BlockOverlayManager {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#F70B1020"))
-            setPadding(dp(28), dp(48), dp(28), dp(48))
+            setBackgroundColor(Color.parseColor("#F8F9FA"))
+            setPadding(dp(24), dp(48), dp(24), dp(48))
             isClickable = true
             isFocusable = true
         }
@@ -229,72 +250,72 @@ object BlockOverlayManager {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(28), dp(36), dp(28), dp(32))
+            elevation = dp(2).toFloat()
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#131C31"))
+                setColor(Color.WHITE)
                 cornerRadius = dp(24).toFloat()
-                setStroke(dp(1), Color.parseColor("#334155"))
+                setStroke(dp(1), Color.parseColor("#E8EAED"))
             }
         }
 
         val badge = TextView(context).apply {
-            text = "BATAS HARIAN TERCAPAI"
-            setTextColor(Color.parseColor("#F87171"))
+            text = "Kuota harian habis"
+            setTextColor(Color.parseColor("#D93025"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(14), dp(6), dp(14), dp(6))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#2A151B"))
+                setColor(Color.parseColor("#FCE8E6"))
                 cornerRadius = dp(50).toFloat()
-                setStroke(dp(1), Color.parseColor("#7F1D1D"))
             }
         }
 
         val title = TextView(context).apply {
             text = appLabel
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#202124"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, dp(22), 0, dp(8))
+            setPadding(0, dp(20), 0, dp(8))
         }
 
         val subtitle = TextView(context).apply {
-            text = "Kuota harian ($dailyLimitMinutes menit) sudah habis.\nTidak ada opsi geser atau tambah waktu."
-            setTextColor(Color.parseColor("#CBD5E1"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            text = "Batas harian $dailyLimitMinutes menit telah tercapai.\nTidak ada opsi tambah waktu."
+            setTextColor(Color.parseColor("#5F6368"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             gravity = Gravity.CENTER
             setLineSpacing(dp(4).toFloat(), 1f)
         }
 
         val resetInfo = TextView(context).apply {
-            text = "Akses dibuka kembali pukul $nextResetText"
-            setTextColor(Color.parseColor("#38BDF8"))
+            text = "Dibuka kembali pukul $nextResetText"
+            setTextColor(Color.parseColor("#1A73E8"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, dp(18), 0, dp(28))
+            setPadding(0, dp(16), 0, dp(26))
         }
 
         val homeButton = Button(context).apply {
             text = "Kembali ke Beranda"
             isAllCaps = false
-            setTextColor(Color.parseColor("#0B1020"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTypeface(typeface, Typeface.BOLD)
-            setPadding(dp(32), dp(14), dp(32), dp(14))
+            setPadding(dp(28), dp(14), dp(28), dp(14))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#38BDF8"))
-                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#1A73E8"))
+                cornerRadius = dp(24).toFloat()
             }
             setOnClickListener { onGoHome() }
         }
 
         val footerNote = TextView(context).apply {
-            text = "FocusGuard — Self-control lokal"
-            setTextColor(Color.parseColor("#64748B"))
+            text = "FocusGuard"
+            setTextColor(Color.parseColor("#80868B"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
-            setPadding(0, dp(24), 0, 0)
+            setPadding(0, dp(22), 0, 0)
         }
 
         card.addView(badge)

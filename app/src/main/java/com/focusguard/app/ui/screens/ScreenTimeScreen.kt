@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -49,9 +51,13 @@ import com.focusguard.app.ui.components.CooldownConfirmDialog
 import com.focusguard.app.ui.components.SectionCard
 import com.focusguard.app.ui.components.StatusPill
 import com.focusguard.app.ui.components.TimeEditDialog
-import com.focusguard.app.ui.theme.AccentCyan
-import com.focusguard.app.ui.theme.StatusGreen
-import com.focusguard.app.ui.theme.StatusRed
+import com.focusguard.app.ui.theme.BorderHairline
+import com.focusguard.app.ui.theme.GoogleBlue
+import com.focusguard.app.ui.theme.GoogleGreen
+import com.focusguard.app.ui.theme.GoogleRed
+import com.focusguard.app.ui.theme.SurfaceTint
+import com.focusguard.app.ui.theme.SurfaceWhite
+import com.focusguard.app.ui.theme.TextPrimary
 import com.focusguard.app.ui.theme.TextSecondary
 import com.focusguard.app.util.InstalledAppInfo
 import com.focusguard.app.util.TimeUtils
@@ -94,16 +100,16 @@ fun ScreenTimeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Batas Screen Time (F1)", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Kuota aplikasi", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                     Text(
-                        "Tanpa tombol snooze/geser waktu saat kuota habis",
+                        "Layar blokir penuh tanpa tombol tambah waktu",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -114,14 +120,14 @@ fun ScreenTimeScreen(
                         showAppPicker = true
                     }
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
+                    Icon(Icons.Outlined.Add, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
                     Text("Tambah")
                 }
             }
         }
 
-        // Pengaturan Reset, Jam Aktif, & Cooldown Konfirmasi
+        // Pengaturan Reset, Jam Aktif, & Cooldown Ubah Kuota
         item {
             SectionCard {
                 Row(
@@ -130,22 +136,22 @@ fun ScreenTimeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Jam Reset Harian", fontWeight = FontWeight.SemiBold)
+                        Text("Jam reset harian", fontWeight = FontWeight.Medium, color = TextPrimary)
                         Text(
-                            "Kuota direset setiap pukul ${TimeUtils.formatTimeOfDay(settings.resetHour, settings.resetMinute)}",
+                            "Reset setiap pukul ${TimeUtils.formatTimeOfDay(settings.resetHour, settings.resetMinute)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
                     }
                     OutlinedButton(onClick = { showResetTimeDialog = true }) {
-                        Icon(Icons.Default.Schedule, contentDescription = null)
+                        Icon(Icons.Outlined.Schedule, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text(TimeUtils.formatTimeOfDay(settings.resetHour, settings.resetMinute))
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
-                HorizontalDivider()
+                HorizontalDivider(color = BorderHairline)
                 Spacer(Modifier.height(12.dp))
 
                 Row(
@@ -154,9 +160,9 @@ fun ScreenTimeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Kunci Ubah di Jam Aktif", fontWeight = FontWeight.SemiBold)
+                        Text("Kunci ubah di jam aktif", fontWeight = FontWeight.Medium, color = TextPrimary)
                         Text(
-                            "Jika aktif, pelonggaran/hapus kuota dilarang selama rentang jam aktif.",
+                            "Tahan perubahan kuota selama rentang jam aktif.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -166,7 +172,7 @@ fun ScreenTimeScreen(
                         onCheckedChange = { enable ->
                             if (!enable && lockedByWindow) {
                                 pendingFriction = PendingFrictionAction(
-                                    title = "Matikan Kunci Jam Aktif?",
+                                    title = "Matikan kunci jam aktif?",
                                     message = "Saat ini masih berada dalam jam aktif perlindungan.",
                                     onConfirmed = {
                                         onSetActiveWindow(
@@ -213,7 +219,7 @@ fun ScreenTimeScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                HorizontalDivider()
+                HorizontalDivider(color = BorderHairline)
                 Spacer(Modifier.height(12.dp))
 
                 Row(
@@ -224,7 +230,7 @@ fun ScreenTimeScreen(
                     OutlinedTextField(
                         value = cooldownInput,
                         onValueChange = { cooldownInput = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Cooldown ubah/hapus (detik)") },
+                        label = { Text("Cooldown ubah kuota (detik)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
@@ -246,12 +252,13 @@ fun ScreenTimeScreen(
             item {
                 SectionCard {
                     Text(
-                        "Belum ada aplikasi yang dibatasi.",
-                        fontWeight = FontWeight.SemiBold
+                        "Belum ada aplikasi yang dibatasi",
+                        fontWeight = FontWeight.Medium,
+                        color = TextPrimary
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Ketuk tombol '+ Tambah' untuk memilih media sosial, video, atau game yang ingin dibatasi kuota hariannya.",
+                        "Ketuk tombol Tambah untuk memilih aplikasi yang ingin dibatasi kuota hariannya.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -262,24 +269,9 @@ fun ScreenTimeScreen(
                 AppLimitCard(
                     entity = item,
                     onEdit = { editingLimit = item },
-                    onToggle = { enabled ->
-                        if (enabled) {
-                            onToggleEnabled(item, true)
-                        } else {
-                            pendingFriction = PendingFrictionAction(
-                                title = "Nonaktifkan batas ${item.appLabel}?",
-                                message = "Menonaktifkan batas aplikasi memerlukan konfirmasi cooldown.",
-                                onConfirmed = { onToggleEnabled(item, false) }
-                            )
-                        }
-                    },
-                    onDelete = {
-                        pendingFriction = PendingFrictionAction(
-                            title = "Hapus batas ${item.appLabel}?",
-                            message = "Menghapus aplikasi dari daftar batas memerlukan konfirmasi cooldown.",
-                            onConfirmed = { onDeleteLimit(item) }
-                        )
-                    }
+                    onToggle = { enabled -> onToggleEnabled(item, enabled) },
+                    // Hapus langsung tanpa cooldown sesuai revisi
+                    onDelete = { onDeleteLimit(item) }
                 )
             }
         }
@@ -306,13 +298,11 @@ fun ScreenTimeScreen(
             onSave = { newMinutes ->
                 editingLimit = null
                 if (newMinutes <= current.dailyLimitMinutes) {
-                    // Memperketat kuota selalu langsung diizinkan
                     onUpdateQuota(current, newMinutes)
                 } else {
-                    // Melonggarkan kuota wajib lewat cooldown
                     pendingFriction = PendingFrictionAction(
                         title = "Perbesar kuota ${current.appLabel}?",
-                        message = "Menaikkan kuota dari ${current.dailyLimitMinutes} mnt menjadi $newMinutes mnt wajib melewati cooldown.",
+                        message = "Menaikkan kuota dari ${current.dailyLimitMinutes} mnt menjadi $newMinutes mnt memerlukan cooldown.",
                         onConfirmed = { onUpdateQuota(current, newMinutes) }
                     )
                 }
@@ -337,7 +327,7 @@ fun ScreenTimeScreen(
 
     if (showResetTimeDialog) {
         TimeEditDialog(
-            title = "Jam Reset Harian",
+            title = "Jam reset harian",
             initialHour = settings.resetHour,
             initialMinute = settings.resetMinute,
             onDismiss = { showResetTimeDialog = false },
@@ -350,7 +340,7 @@ fun ScreenTimeScreen(
 
     if (showStartTimeDialog) {
         TimeEditDialog(
-            title = "Mulai Jam Aktif",
+            title = "Mulai jam aktif",
             initialHour = settings.activeStartHour,
             initialMinute = settings.activeStartMinute,
             onDismiss = { showStartTimeDialog = false },
@@ -363,7 +353,7 @@ fun ScreenTimeScreen(
 
     if (showEndTimeDialog) {
         TimeEditDialog(
-            title = "Selesai Jam Aktif",
+            title = "Selesai jam aktif",
             initialHour = settings.activeEndHour,
             initialMinute = settings.activeEndMinute,
             onDismiss = { showEndTimeDialog = false },
@@ -387,7 +377,7 @@ private fun AppLimitCard(
     val isExhausted = entity.enabled && entity.usedMillisToday >= limitMillis
 
     SectionCard(
-        borderColor = if (isExhausted) StatusRed.copy(alpha = 0.55f) else AccentCyan.copy(alpha = 0.25f)
+        borderColor = if (isExhausted) GoogleRed.copy(alpha = 0.45f) else BorderHairline
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -395,17 +385,21 @@ private fun AppLimitCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(entity.appLabel, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                Text(entity.appLabel, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 Text(entity.packageName, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
             }
             Switch(checked = entity.enabled, onCheckedChange = onToggle)
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         LinearProgressIndicator(
             progress = { progress },
-            modifier = Modifier.fillMaxWidth(),
-            color = if (isExhausted) StatusRed else if (entity.enabled) AccentCyan else TextSecondary
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(4.dp)),
+            color = if (isExhausted) GoogleRed else if (entity.enabled) GoogleBlue else TextSecondary,
+            trackColor = SurfaceTint
         )
         Spacer(Modifier.height(6.dp))
 
@@ -417,18 +411,18 @@ private fun AppLimitCard(
             Text(
                 text = "${TimeUtils.formatDuration(entity.usedMillisToday)} / ${entity.dailyLimitMinutes} mnt",
                 style = MaterialTheme.typography.bodySmall,
-                color = if (isExhausted) StatusRed else TextSecondary
+                color = if (isExhausted) GoogleRed else TextSecondary
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusPill(
                     text = if (!entity.enabled) "Nonaktif" else if (isExhausted) "Terkunci" else "Aman",
-                    color = if (!entity.enabled) TextSecondary else if (isExhausted) StatusRed else StatusGreen
+                    color = if (!entity.enabled) TextSecondary else if (isExhausted) GoogleRed else GoogleGreen
                 )
                 IconButton(onClick = onEdit) {
-                    Icon(Icons.Default.Edit, contentDescription = "Ubah kuota")
+                    Icon(Icons.Outlined.Edit, contentDescription = "Ubah kuota", tint = TextSecondary)
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = StatusRed)
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus", tint = GoogleRed)
                 }
             }
         }
@@ -456,13 +450,14 @@ private fun AppPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pilih Aplikasi Target", fontWeight = FontWeight.Bold) },
+        containerColor = SurfaceWhite,
+        title = { Text("Pilih aplikasi target", fontWeight = FontWeight.SemiBold, color = TextPrimary) },
         text = {
             Column {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    label = { Text("Cari nama/paket") },
+                    label = { Text("Cari nama atau paket") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -487,10 +482,10 @@ private fun AppPickerDialog(
                                 }
                                 .padding(vertical = 10.dp)
                         ) {
-                            Text(app.label, fontWeight = FontWeight.Medium)
+                            Text(app.label, fontWeight = FontWeight.Medium, color = TextPrimary)
                             Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(color = BorderHairline)
                     }
                 }
             }
@@ -513,11 +508,12 @@ private fun EditQuotaDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Kuota ${entity.appLabel}", fontWeight = FontWeight.Bold) },
+        containerColor = SurfaceWhite,
+        title = { Text("Kuota ${entity.appLabel}", fontWeight = FontWeight.SemiBold, color = TextPrimary) },
         text = {
             Column {
                 Text(
-                    "Menurunkan kuota langsung berlaku. Menaikkan kuota wajib melewati cooldown.",
+                    "Menurunkan kuota langsung berlaku. Menaikkan kuota memerlukan cooldown.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )

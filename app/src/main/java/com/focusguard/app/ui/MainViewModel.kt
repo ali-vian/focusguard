@@ -237,6 +237,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repo.prefs.setF2BrowserOnlyMode(enabled) }
     }
 
+    fun setF2RedirectHomeOnMatch(enabled: Boolean) {
+        viewModelScope.launch { repo.prefs.setF2RedirectHomeOnMatch(enabled) }
+    }
+
     fun setHideKeywordsInUi(hidden: Boolean) {
         viewModelScope.launch { repo.prefs.setHideKeywordsInUi(hidden) }
     }

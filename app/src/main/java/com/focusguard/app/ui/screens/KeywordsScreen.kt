@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -41,12 +41,14 @@ import com.focusguard.app.data.local.KeywordMatchMode
 import com.focusguard.app.data.local.MonitoredPackageEntity
 import com.focusguard.app.data.local.PackageCategory
 import com.focusguard.app.ui.MainUiState
-import com.focusguard.app.ui.components.CooldownConfirmDialog
 import com.focusguard.app.ui.components.SectionCard
 import com.focusguard.app.ui.components.StatusPill
-import com.focusguard.app.ui.theme.AccentCyan
-import com.focusguard.app.ui.theme.StatusOrange
-import com.focusguard.app.ui.theme.StatusRed
+import com.focusguard.app.ui.theme.BorderHairline
+import com.focusguard.app.ui.theme.GoogleAmber
+import com.focusguard.app.ui.theme.GoogleBlue
+import com.focusguard.app.ui.theme.GoogleGreen
+import com.focusguard.app.ui.theme.GoogleRed
+import com.focusguard.app.ui.theme.TextPrimary
 import com.focusguard.app.ui.theme.TextSecondary
 import com.focusguard.app.util.PermissionHelper
 
@@ -56,6 +58,7 @@ fun KeywordsScreen(
     onSetImeEnabled: (Boolean) -> Unit,
     onSetA11yEnabled: (Boolean) -> Unit,
     onSetBrowserOnly: (Boolean) -> Unit,
+    onSetRedirectHomeOnMatch: (Boolean) -> Unit,
     onSetHideKeywords: (Boolean) -> Unit,
     onAddKeyword: (String, KeywordMatchMode, Boolean, (Boolean) -> Unit) -> Unit,
     onToggleKeyword: (BlockedKeywordEntity, Boolean) -> Unit,
@@ -69,9 +72,8 @@ fun KeywordsScreen(
     var matchMode by remember { mutableStateOf(KeywordMatchMode.CONTAINS) }
     var hashOnly by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
-
+    var feedbackIsError by remember { mutableStateOf(false) }
     var pkgInput by remember { mutableStateOf("") }
-    var pendingDelete by remember { mutableStateOf<BlockedKeywordEntity?>(null) }
 
     val browserPackages = remember(state.monitoredPackages) {
         state.monitoredPackages.filter { it.category == PackageCategory.BROWSER.name }
@@ -84,10 +86,10 @@ fun KeywordsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("Keyword Blocker (F2)", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Blokir kata kunci", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
             Text(
-                "Dua lapis: Keyboard Kustom (utama) + Accessibility Browser (paste/autocomplete/voice)",
+                "Keyboard FocusGuard (utama) + perlindungan browser untuk paste/voice",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -97,33 +99,40 @@ fun KeywordsScreen(
         item {
             SectionCard {
                 ToggleRow(
-                    title = "Lapisan Utama — Keyboard Kustom",
-                    subtitle = "Saring kata kunci sebelum dikirim saat mengetik.",
+                    title = "Keyboard FocusGuard",
+                    subtitle = "Saring kata kunci sebelum terkirim saat mengetik.",
                     checked = state.settings.f2ImeEnabled,
                     onCheckedChange = onSetImeEnabled
                 )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = BorderHairline)
                 ToggleRow(
-                    title = "Lapisan Tambahan — Accessibility",
-                    subtitle = "Tangkap paste, autocomplete & voice search di browser/Google.",
+                    title = "Lapisan browser (Accessibility)",
+                    subtitle = "Deteksi kata kunci dari paste, autocomplete & voice search.",
                     checked = state.settings.f2AccessibilityEnabled,
                     onCheckedChange = onSetA11yEnabled
                 )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = BorderHairline)
                 ToggleRow(
-                    title = "Hanya Konteks Browser & Search",
-                    subtitle = "Kurangi false positive di aplikasi chat sehari-hari.",
+                    title = "Tutup aplikasi saat terdeteksi",
+                    subtitle = "Nonaktif = hanya bersihkan kolom pencarian tanpa keluar app.",
+                    checked = state.settings.f2RedirectHomeOnMatch,
+                    onCheckedChange = onSetRedirectHomeOnMatch
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = BorderHairline)
+                ToggleRow(
+                    title = "Hanya browser & pencarian",
+                    subtitle = "Tidak mengganggu aplikasi chat sehari-hari.",
                     checked = state.settings.f2BrowserOnlyMode,
                     onCheckedChange = onSetBrowserOnly
                 )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = BorderHairline)
                 ToggleRow(
-                    title = "Sembunyikan Kata Kunci di UI",
-                    subtitle = "Tampilkan versi tersamar agar lebih privat.",
+                    title = "Sembunyikan daftar kata kunci",
+                    subtitle = "Tampilkan teks tersamar di layar.",
                     checked = state.settings.hideKeywordsInUi,
                     onCheckedChange = onSetHideKeywords
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
@@ -135,8 +144,8 @@ fun KeywordsScreen(
                     }
                 ) {
                     Text(
-                        if (state.permissions.imeIsDefault) "FocusGuard Keyboard Aktif (Ganti)"
-                        else "Atur / Pilih FocusGuard Keyboard"
+                        if (state.permissions.imeIsDefault) "FocusGuard Keyboard aktif (ganti)"
+                        else "Pilih FocusGuard Keyboard"
                     )
                 }
             }
@@ -145,7 +154,7 @@ fun KeywordsScreen(
         // Tambah keyword baru
         item {
             SectionCard {
-                Text("Tambah Kata Kunci Lokal", fontWeight = FontWeight.SemiBold, color = AccentCyan)
+                Text("Tambah kata kunci", fontWeight = FontWeight.Medium, color = GoogleBlue)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = keywordInput,
@@ -182,13 +191,17 @@ fun KeywordsScreen(
                         }
                     )
                     Text(
-                        "Simpan hanya hash SHA-256 (khusus Exact Match)",
+                        "Simpan hanya hash SHA-256 (Exact Match)",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
                 }
                 feedback?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = StatusOrange)
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (feedbackIsError) GoogleRed else GoogleGreen
+                    )
                     Spacer(Modifier.height(4.dp))
                 }
                 Button(
@@ -198,27 +211,29 @@ fun KeywordsScreen(
                         onAddKeyword(raw, matchMode, hashOnly) { ok ->
                             if (ok) {
                                 keywordInput = ""
-                                feedback = "Tersimpan lokal terenkripsi."
+                                feedbackIsError = false
+                                feedback = "Kata kunci tersimpan lokal."
                             } else {
+                                feedbackIsError = true
                                 feedback = "Gagal menyimpan (terlalu pendek atau sudah ada)."
                             }
                         }
                     }
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
+                    Icon(Icons.Outlined.Add, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
-                    Text("Tambah ke Blacklist")
+                    Text("Tambahkan")
                 }
             }
         }
 
-        // Daftar keyword
+        // Daftar keyword (hapus langsung tanpa cooldown!)
         item {
             Text(
-                "Daftar Blacklist (${state.keywords.size})",
+                "Daftar kata kunci (${state.keywords.size})",
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = AccentCyan
+                fontWeight = FontWeight.Medium,
+                color = TextPrimary
             )
         }
 
@@ -239,13 +254,14 @@ fun KeywordsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = state.decryptKeywordForDisplay(kw),
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary
                             )
                             Spacer(Modifier.height(4.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                StatusPill(text = kw.matchMode, color = AccentCyan)
+                                StatusPill(text = kw.matchMode, color = GoogleBlue)
                                 if (kw.isHashedOnly) {
-                                    StatusPill(text = "HASHED", color = StatusOrange)
+                                    StatusPill(text = "HASHED", color = GoogleAmber)
                                 }
                             }
                         }
@@ -253,19 +269,20 @@ fun KeywordsScreen(
                             checked = kw.enabled,
                             onCheckedChange = { onToggleKeyword(kw, it) }
                         )
-                        IconButton(onClick = { pendingDelete = kw }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = StatusRed)
+                        // Hapus langsung tanpa cooldown sesuai revisi
+                        IconButton(onClick = { onDeleteKeyword(kw) }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus", tint = GoogleRed)
                         }
                     }
                 }
             }
         }
 
-        // Daftar paket browser yang dipantau
+        // Daftar paket browser
         item {
             Spacer(Modifier.height(4.dp))
             SectionCard {
-                Text("Paket Browser / Search Terpantau", fontWeight = FontWeight.SemiBold, color = AccentCyan)
+                Text("Paket browser terpantau", fontWeight = FontWeight.Medium, color = GoogleBlue)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -300,6 +317,7 @@ fun KeywordsScreen(
                         Text(
                             text = pkg.packageName,
                             style = MaterialTheme.typography.bodySmall,
+                            color = TextPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         Switch(
@@ -308,7 +326,7 @@ fun KeywordsScreen(
                         )
                         if (!pkg.isDefault) {
                             IconButton(onClick = { onDeleteBrowserPackage(pkg) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = StatusRed)
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus", tint = GoogleRed)
                             }
                         }
                     }
@@ -316,20 +334,6 @@ fun KeywordsScreen(
             }
             Spacer(modifier = Modifier.height(20.dp))
         }
-    }
-
-    pendingDelete?.let { target ->
-        CooldownConfirmDialog(
-            title = "Hapus kata kunci?",
-            message = "Menghapus aturan kata kunci dari blacklist memerlukan konfirmasi cooldown.",
-            cooldownSeconds = state.settings.confirmCooldownSeconds,
-            isBlockedByActiveWindow = state.activeWindowNow,
-            onDismiss = { pendingDelete = null },
-            onConfirm = {
-                pendingDelete = null
-                onDeleteKeyword(target)
-            }
-        )
     }
 }
 
@@ -346,7 +350,7 @@ private fun ToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Medium)
+            Text(title, fontWeight = FontWeight.Medium, color = TextPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         }
         Spacer(Modifier.width(8.dp))

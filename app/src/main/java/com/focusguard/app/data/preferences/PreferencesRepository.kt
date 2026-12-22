@@ -29,6 +29,7 @@ data class GuardSettings(
     val f2ImeEnabled: Boolean = true,
     val f2AccessibilityEnabled: Boolean = true,
     val f2BrowserOnlyMode: Boolean = true,
+    val f2RedirectHomeOnMatch: Boolean = false,
     val hideKeywordsInUi: Boolean = false,
     val f3DnsGuardEnabled: Boolean = true,
     val f3CooldownMillis: Long = 2000L,
@@ -50,6 +51,7 @@ class PreferencesRepository(private val context: Context) {
         val F2_IME_ENABLED = booleanPreferencesKey("f2_ime_enabled")
         val F2_ACCESSIBILITY_ENABLED = booleanPreferencesKey("f2_accessibility_enabled")
         val F2_BROWSER_ONLY_MODE = booleanPreferencesKey("f2_browser_only_mode")
+        val F2_REDIRECT_HOME_ON_MATCH = booleanPreferencesKey("f2_redirect_home_on_match")
         val HIDE_KEYWORDS_IN_UI = booleanPreferencesKey("hide_keywords_in_ui")
         val F3_DNS_GUARD_ENABLED = booleanPreferencesKey("f3_dns_guard_enabled")
         val F3_COOLDOWN_MILLIS = longPreferencesKey("f3_cooldown_millis")
@@ -70,6 +72,7 @@ class PreferencesRepository(private val context: Context) {
             f2ImeEnabled = prefs[Keys.F2_IME_ENABLED] ?: true,
             f2AccessibilityEnabled = prefs[Keys.F2_ACCESSIBILITY_ENABLED] ?: true,
             f2BrowserOnlyMode = prefs[Keys.F2_BROWSER_ONLY_MODE] ?: true,
+            f2RedirectHomeOnMatch = prefs[Keys.F2_REDIRECT_HOME_ON_MATCH] ?: false,
             hideKeywordsInUi = prefs[Keys.HIDE_KEYWORDS_IN_UI] ?: false,
             f3DnsGuardEnabled = prefs[Keys.F3_DNS_GUARD_ENABLED] ?: true,
             f3CooldownMillis = prefs[Keys.F3_COOLDOWN_MILLIS] ?: 2000L,
@@ -122,6 +125,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setF2BrowserOnlyMode(enabled: Boolean) {
         context.focusGuardDataStore.edit { it[Keys.F2_BROWSER_ONLY_MODE] = enabled }
+    }
+
+    suspend fun setF2RedirectHomeOnMatch(enabled: Boolean) {
+        context.focusGuardDataStore.edit { it[Keys.F2_REDIRECT_HOME_ON_MATCH] = enabled }
     }
 
     suspend fun setHideKeywordsInUi(hidden: Boolean) {

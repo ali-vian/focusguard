@@ -13,7 +13,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -41,10 +41,11 @@ import com.focusguard.app.data.local.PackageCategory
 import com.focusguard.app.ui.MainUiState
 import com.focusguard.app.ui.components.SectionCard
 import com.focusguard.app.ui.components.StatusPill
-import com.focusguard.app.ui.theme.AccentCyan
-import com.focusguard.app.ui.theme.StatusGreen
-import com.focusguard.app.ui.theme.StatusOrange
-import com.focusguard.app.ui.theme.StatusRed
+import com.focusguard.app.ui.theme.GoogleAmber
+import com.focusguard.app.ui.theme.GoogleBlue
+import com.focusguard.app.ui.theme.GoogleGreen
+import com.focusguard.app.ui.theme.GoogleRed
+import com.focusguard.app.ui.theme.TextPrimary
 import com.focusguard.app.ui.theme.TextSecondary
 import com.focusguard.app.util.TimeUtils
 
@@ -84,10 +85,10 @@ fun DnsAndLogsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("Private DNS Guard (F3) & Log", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Private DNS & log", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
             Text(
-                "Memblokir layar Settings → Network → Private DNS tanpa mengganggu Wi-Fi, Bluetooth, atau Baterai.",
+                "Menahan akses ke menu Private DNS tanpa mengganggu Wi-Fi, Bluetooth, atau Baterai.",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -102,12 +103,12 @@ fun DnsAndLogsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Aktifkan Private DNS Guard", fontWeight = FontWeight.SemiBold)
+                        Text("Private DNS Guard", fontWeight = FontWeight.Medium, color = TextPrimary)
                         Text(
                             if (state.permissions.accessibilityEnabled) "Accessibility Service terhubung"
-                            else "Perlu aktifkan Accessibility Service di tab Status",
+                            else "Perlu aktifkan Accessibility di Beranda",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (state.permissions.accessibilityEnabled) StatusGreen else StatusOrange
+                            color = if (state.permissions.accessibilityEnabled) GoogleGreen else GoogleAmber
                         )
                     }
                     Switch(
@@ -143,10 +144,10 @@ fun DnsAndLogsScreen(
             }
         }
 
-        // Pola Label Private DNS (Multi-bahasa / OEM)
+        // Pola Label Private DNS
         item {
             SectionCard {
-                Text("Pola Label Layar Private DNS", fontWeight = FontWeight.SemiBold, color = AccentCyan)
+                Text("Pola label Private DNS", fontWeight = FontWeight.Medium, color = GoogleBlue)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -176,14 +177,14 @@ fun DnsAndLogsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(p.pattern, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(p.pattern, style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.weight(1f))
                         Switch(
                             checked = p.enabled,
                             onCheckedChange = { onToggleDnsPattern(p, it) }
                         )
                         if (!p.isDefault) {
                             IconButton(onClick = { onDeleteDnsPattern(p) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = StatusRed)
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus", tint = GoogleRed)
                             }
                         }
                     }
@@ -194,7 +195,7 @@ fun DnsAndLogsScreen(
         // Paket Settings OEM
         item {
             SectionCard {
-                Text("Paket Settings Sistem / OEM", fontWeight = FontWeight.SemiBold, color = AccentCyan)
+                Text("Paket Settings sistem / OEM", fontWeight = FontWeight.Medium, color = GoogleBlue)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -224,14 +225,14 @@ fun DnsAndLogsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(pkg.packageName, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(pkg.packageName, style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.weight(1f))
                         Switch(
                             checked = pkg.enabled,
                             onCheckedChange = { onToggleSettingsPackage(pkg, it) }
                         )
                         if (!pkg.isDefault) {
                             IconButton(onClick = { onDeleteSettingsPackage(pkg) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = StatusRed)
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus", tint = GoogleRed)
                             }
                         }
                     }
@@ -247,13 +248,13 @@ fun DnsAndLogsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Log Lokal (${filteredLogs.size})",
+                    "Log aktivitas (${filteredLogs.size})",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AccentCyan
+                    fontWeight = FontWeight.Medium,
+                    color = TextPrimary
                 )
                 OutlinedButton(onClick = onClearLogs) {
-                    Text("Hapus Log", fontSize = 12.sp)
+                    Text("Hapus log", fontSize = 12.sp)
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -272,7 +273,7 @@ fun DnsAndLogsScreen(
             item {
                 SectionCard {
                     Text(
-                        "Belum ada log. Event juga dikirim ke Logcat dengan tag 'FocusGuard'.",
+                        "Belum ada log. Event juga dikirim ke Logcat (tag: FocusGuard).",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -281,10 +282,10 @@ fun DnsAndLogsScreen(
         } else {
             items(filteredLogs, key = { it.id }) { log ->
                 val color = when {
-                    log.module.startsWith("F1") -> StatusRed
-                    log.module.startsWith("F2") -> StatusOrange
-                    log.module.startsWith("F3") -> AccentCyan
-                    else -> StatusGreen
+                    log.module.startsWith("F1") -> GoogleRed
+                    log.module.startsWith("F2") -> GoogleAmber
+                    log.module.startsWith("F3") -> GoogleBlue
+                    else -> GoogleGreen
                 }
                 SectionCard {
                     Row(
@@ -304,7 +305,8 @@ fun DnsAndLogsScreen(
                     Text(
                         text = log.packageName,
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        color = TextPrimary
                     )
                     Text(
                         text = log.detail,
