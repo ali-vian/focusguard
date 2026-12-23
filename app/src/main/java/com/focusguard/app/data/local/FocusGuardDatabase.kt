@@ -73,11 +73,21 @@ abstract class FocusGuardDatabase : RoomDatabase() {
             "com.microsoft.emmx",
             "com.opera.browser",
             "com.opera.mini.native",
+            "com.opera.gx",
             "com.sec.android.app.sbrowser",
             "com.duckduckgo.mobile.android",
             "com.vivaldi.browser",
             "com.kiwibrowser.browser",
-            "org.cromite.cromite"
+            "org.cromite.cromite",
+            "com.mi.globalbrowser",
+            "com.android.browser",
+            "com.heytap.browser",
+            "com.coloros.browser",
+            "com.oppo.browser",
+            "com.vivo.browser",
+            "com.UCMobile.intl",
+            "com.yandex.browser",
+            "com.ecosia.android"
         )
     }
 }

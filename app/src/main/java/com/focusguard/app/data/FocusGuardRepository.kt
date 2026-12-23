@@ -30,9 +30,7 @@ class FocusGuardRepository(
     val eventLogsFlow: Flow<List<EventLogEntity>> = eventLogDao.observeRecent()
 
     suspend fun ensureDefaultsSeeded() {
-        val current = prefs.getSettingsOnce()
-        if (current.defaultsSeeded) return
-
+        // Selalu tambahkan paket/pola default baru via IGNORE agar user yang upgrade APK tetap mendapat update daftar browser/OEM
         dnsPatternDao.insertAll(
             FocusGuardDatabase.DEFAULT_DNS_PATTERNS.map {
                 DnsPatternEntity(pattern = it, enabled = true, isDefault = true)
@@ -55,8 +53,11 @@ class FocusGuardRepository(
                 )
             }
         )
-        prefs.markDefaultsSeeded()
-        logEvent("SYSTEM", "com.focusguard.app", "Inisialisasi aturan default selesai")
+        val current = prefs.getSettingsOnce()
+        if (!current.defaultsSeeded) {
+            prefs.markDefaultsSeeded()
+            logEvent("SYSTEM", "com.focusguard.app", "Inisialisasi aturan default selesai")
+        }
     }
 
     // --- F1: App Limits ---

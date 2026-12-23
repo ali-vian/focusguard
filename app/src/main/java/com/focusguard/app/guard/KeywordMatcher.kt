@@ -3,6 +3,7 @@ package com.focusguard.app.guard
 import com.focusguard.app.data.local.BlockedKeywordEntity
 import com.focusguard.app.data.local.KeywordMatchMode
 import com.focusguard.app.util.CryptoUtils
+import java.net.URLDecoder
 
 data class CompiledKeyword(
     val id: Long,
@@ -48,7 +49,16 @@ object KeywordMatcher {
     fun findMatch(rawText: String, rules: List<CompiledKeyword>): KeywordMatchResult? {
         if (rules.isEmpty() || rawText.isBlank()) return null
 
-        val normalizedFull = CryptoUtils.normalize(rawText)
+        val decodedText = if (rawText.contains('%') || rawText.contains('+') || rawText.contains("?q=") || rawText.contains("&q=")) {
+            try {
+                URLDecoder.decode(rawText, "UTF-8")
+            } catch (_: Exception) {
+                rawText
+            }
+        } else {
+            rawText
+        }
+        val normalizedFull = CryptoUtils.normalize(decodedText)
         if (normalizedFull.length < 2) return null
 
         // Tokenisasi berdasarkan pemisah non-huruf/angka untuk pencocokan exact per kata
